@@ -92,8 +92,7 @@ export class ReportsService {
 
     return {
       ...this.safeReport(report),
-      // In prod: generate real presigned GET URL. Stub returns a placeholder.
-      signedUrl: `http://localhost:3000/stub-s3/${encodeURIComponent(report.s3Key)}`,
+      signedUrl: this.s3.getSignedDownloadUrl(report.s3Key),
     };
   }
 
