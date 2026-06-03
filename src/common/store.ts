@@ -54,6 +54,43 @@ export interface Report {
   notes?: string;
   uploadedAt: Date;
   deletedAt?: Date;
+  extractionStatus?: 'not_started' | 'processing' | 'completed' | 'failed';
+  extractionError?: string;
+}
+
+export interface MarkerReading {
+  recordId: string;
+  reportId: string;
+  memberId: string;
+  userId: string;
+  markerKey: string;
+  value: number;
+  unit: string;
+  refLow: number | null;
+  refHigh: number | null;
+  flag: 'HIGH' | 'NORMAL' | 'LOW';
+  confidence: number;       // 0.0–1.0, from LLM extraction
+  needsReview: boolean;     // true if confidence < 0.85
+  testDate: string;
+  extractedAt: Date;
+  confirmedAt: Date | null;
+}
+
+export interface HealthSignal {
+  signalId: string;
+  userId: string;
+  memberId: string;
+  flagKey: string;
+  // WATCH/TREND/ALERT: escalating risk tiers. IMPROVING: positive trend (Flag 6 vitamin D recovery only).
+  severity: 'WATCH' | 'TREND' | 'ALERT' | 'IMPROVING';
+  markers: string[];
+  latestValues: Record<string, number>;
+  triggerReadings: Array<{ date: string; markerKey: string; value: number; unit: string }>;
+  consumerSummary: string;
+  consumerAction: string;
+  computedAt: Date;
+  acknowledgedAt: Date | null;
+  suppressed: boolean;
 }
 
 class Store {
@@ -62,6 +99,22 @@ class Store {
   familyMembers: Map<string, FamilyMember> = new Map();
   refreshTokens: Map<string, RefreshToken> = new Map();
   reports: Map<string, Report> = new Map();
+  markerReadings: Map<string, MarkerReading> = new Map();
+  healthSignals: Map<string, HealthSignal> = new Map();
+
+  findReadingsByMember(memberId: string): MarkerReading[] {
+    return [...this.markerReadings.values()]
+      .filter(r => r.memberId === memberId)
+      .sort((a, b) => a.testDate.localeCompare(b.testDate));
+  }
+
+  findReadingsByMemberAndMarker(memberId: string, markerKey: string): MarkerReading[] {
+    return this.findReadingsByMember(memberId).filter(r => r.markerKey === markerKey);
+  }
+
+  findSignalsByMember(memberId: string): HealthSignal[] {
+    return [...this.healthSignals.values()].filter(s => s.memberId === memberId);
+  }
 
   // Helpers
   findUserByMobile(mobile: string) {
@@ -76,6 +129,18 @@ class Store {
     return [...this.reports.values()]
       .filter((r) => r.memberId === memberId && r.status !== 'deleted')
       .sort((a, b) => new Date(b.testDate).getTime() - new Date(a.testDate).getTime());
+  }
+
+  findMarkersByReport(reportId: string): MarkerReading[] {
+    return [...this.markerReadings.values()]
+      .filter(r => r.reportId === reportId)
+      .sort((a, b) => a.markerKey.localeCompare(b.markerKey));
+  }
+
+  findMarkersByMemberAndKey(memberId: string, markerKey: string): MarkerReading[] {
+    return [...this.markerReadings.values()]
+      .filter(r => r.memberId === memberId && r.markerKey === markerKey)
+      .sort((a, b) => a.testDate.localeCompare(b.testDate));
   }
 }
 
